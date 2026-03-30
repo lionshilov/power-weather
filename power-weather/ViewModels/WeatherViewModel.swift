@@ -102,48 +102,41 @@ final class WeatherViewModel {
         windSpeed = "\(Int(weather.windKph.rounded())) км/ч"
         uvIndex = "\(Int(weather.uv))"
 
-        let locationLocaltime = forecast.location.localtime
-        buildHourlyItems(from: forecast.forecast.forecastday, locationLocaltime: locationLocaltime)
+        let localtimeEpoch = forecast.location.localtimeEpoch
+        buildHourlyItems(from: forecast.forecast.forecastday, localtimeEpoch: localtimeEpoch)
         buildDailyItems(from: forecast.forecast.forecastday)
     }
 
-    private func buildHourlyItems(from days: [ForecastDay], locationLocaltime: String) {
+    private func buildHourlyItems(from days: [ForecastDay], localtimeEpoch: Int) {
         var items: [HourlyDisplayItem] = []
+        var isFirstMatch = true
 
-        // Парсим локальное время города для корректного сравнения часов
-        let timeFormatter = DateFormatter()
-        timeFormatter.dateFormat = "yyyy-MM-dd HH:mm"
-        timeFormatter.timeZone = TimeZone(secondsFromGMT: 0)
+        let allHours = days.flatMap { $0.hour }
+        for hour in allHours {
+            // Пропускаем часы, которые уже полностью в прошлом (более часа назад)
+            guard hour.timeEpoch + 3600 > localtimeEpoch else { continue }
 
-        var utcCalendar = Calendar.current
-        utcCalendar.timeZone = TimeZone(secondsFromGMT: 0)!
-
-        let localDate = timeFormatter.date(from: locationLocaltime)
-        let currentHour = localDate.map { utcCalendar.component(.hour, from: $0) } ?? 0
-
-        if let today = days.first {
-            for hour in today.hour {
-                guard let date = timeFormatter.date(from: hour.time) else { continue }
-                let h = utcCalendar.component(.hour, from: date)
-                guard h >= currentHour else { continue }
-                items.append(HourlyDisplayItem(
-                    time: h == currentHour ? "Сейчас" : formatHour(h),
-                    temperature: "\(Int(hour.tempC.rounded()))°",
-                    iconName: WeatherIconMapper.symbolName(for: hour.condition.code, isDay: hour.isDay == 1)
-                ))
+            let localHourLabel: String
+            if isFirstMatch {
+                localHourLabel = "Сейчас"
+                isFirstMatch = false
+            } else {
+                // Извлекаем час из строки времени "yyyy-MM-dd HH:mm"
+                let components = hour.time.split(separator: " ")
+                if components.count == 2 {
+                    let timePart = components[1]
+                    let hourPart = timePart.split(separator: ":").first.map(String.init) ?? "0"
+                    localHourLabel = "\(hourPart):00"
+                } else {
+                    localHourLabel = hour.time
+                }
             }
-        }
 
-        if days.count > 1 {
-            for hour in days[1].hour {
-                guard let date = timeFormatter.date(from: hour.time) else { continue }
-                let h = utcCalendar.component(.hour, from: date)
-                items.append(HourlyDisplayItem(
-                    time: formatHour(h),
-                    temperature: "\(Int(hour.tempC.rounded()))°",
-                    iconName: WeatherIconMapper.symbolName(for: hour.condition.code, isDay: hour.isDay == 1)
-                ))
-            }
+            items.append(HourlyDisplayItem(
+                time: localHourLabel,
+                temperature: "\(Int(hour.tempC.rounded()))°",
+                iconName: WeatherIconMapper.symbolName(for: hour.condition.code, isDay: hour.isDay == 1)
+            ))
         }
 
         hourlyItems = items

@@ -25,6 +25,12 @@ struct Location: Codable {
     let lat: Double
     let lon: Double
     let localtime: String
+    let localtimeEpoch: Int
+
+    enum CodingKeys: String, CodingKey {
+        case name, region, country, lat, lon, localtime
+        case localtimeEpoch = "localtime_epoch"
+    }
 }
 
 struct CurrentWeather: Codable {
@@ -77,12 +83,14 @@ struct DayWeather: Codable {
 
 struct HourWeather: Codable {
     let time: String
+    let timeEpoch: Int
     let tempC: Double
     let isDay: Int
     let condition: WeatherCondition
 
     enum CodingKeys: String, CodingKey {
         case time
+        case timeEpoch = "time_epoch"
         case tempC = "temp_c"
         case isDay = "is_day"
         case condition
