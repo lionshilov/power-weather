@@ -111,7 +111,7 @@ final class WeatherViewModel {
         var items: [HourlyDisplayItem] = []
         var isFirstMatch = true
 
-        let allHours = days.flatMap { $0.hour }
+        let allHours = Array(days.prefix(2)).flatMap { $0.hour }
         for hour in allHours {
             // Пропускаем часы, которые уже полностью в прошлом (более часа назад)
             guard hour.timeEpoch + 3600 > localtimeEpoch else { continue }
